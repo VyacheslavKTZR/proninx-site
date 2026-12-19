@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>PRONINX 0.0.9-Lite</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<center>
+<pre class="logo">
+ ███████████  ███████████      ███████    ██████   █████ █████ ██████   █████ █████ █████
+░░███░░░░░███░░███░░░░░███   ███░░░░░███ ░░██████ ░░███ ░░███ ░░██████ ░░███ ░░███ ░░███ 
+ ░███    ░███ ░███    ░███  ███     ░░███ ░███░███ ░███  ░███  ░███░███ ░███  ░░███ ███  
+ ░██████████  ░██████████  ░███      ░███ ░███░░███░███  ░███  ░███░░███░███   ░░█████   
+ ░███░░░░░░   ░███░░░░░███ ░███      ░███ ░███ ░░██████  ░███  ░███ ░░██████    ███░███  
+ ░███         ░███    ░███ ░░███     ███  ░███  ░░█████  ░███  ░███  ░░█████   ███ ░░███ 
+ █████        █████   █████ ░░░███████░   █████  ░░█████ █████ █████  ░░█████ █████ █████
+░░░░░        ░░░░░   ░░░░░    ░░░░░░░    ░░░░░    ░░░░░ ░░░░░ ░░░░░    ░░░░░ ░░░░░ ░░░░░ 
+</pre>
+<hr>
+<h1>FREE OPERATING SYSTEM</h1>
+<hr>
+<p>
+    <a href="index.html">Home</a> |
+    <a href="legacy.html">Legacy</a> |
+    <a href="license.html">PFL 1.0</a>
+</p>
+<p>
+    <a href="#background">Why 0.0.9-Lite</a> |
+    <a href="#features">Features</a> |
+    <a href="#building">Building</a> |
+    <a href="#layout">Repository layout</a>
+</p>
+<hr>
+</center>
+
+<p>
+    <b>PRONINX 0.0.9-Lite</b> is a small operating system for x86-64, written from scratch in C and assembly and released under the <a href="license.html">Pronin Free License 1.0</a>.
+</p>
+<p>
+    PRONINX-Lite boots on UEFI firmware or legacy BIOS =)
+</p>
+
+<hr>
+
+<h2 id="background">Why 0.0.9-Lite (Final Classic Release)</h2>
+<p>
+    Released 8 months after 0.0.8, <b>PRONINX 0.0.9-Lite</b> marks the final conclusion of the classic PRONINX branch.
+</p>
+<p>
+    The original PRONINX had serious legal baggage - including code lifted from MIT's xv6, legacy Pronin Software Distribution issues, and other licensing risks. On top of that, 0.0.8 suffered from hardcoded code and old bugs.
+</p>
+<p>
+    <b>0.0.9-Lite</b> was rewritten completely from scratch to close out those issues once and for all: not a single line of xv6 remains, hardcoded workarounds are gone, and the entire tree is clean-room code under PFL 1.0.
+</p>
+
+<hr>
+
+<h2 id="features">Features</h2>
+<ul>
+    <li>
+        <b>Boot:</b> our own boot loaders. On UEFI the firmware runs <code>\EFI\BOOT\BOOTX64.EFI</code>, which opens its own filesystem, reads the kernel image, and hands off; on legacy BIOS a two-stage loader in the master boot record does the same. Both find the kernel by reading the disk's partition table and walking the FAT32 filesystem to <code>/EFI/BOOT/KERNEL.BIN</code>, so no kernel location is hardcoded. No third-party boot code is embedded or required, and the disk image is fully self-contained. (The kernel also carries a standard Multiboot2 header, so any conforming loader can start it.)
+    </li>
+    <li>
+        <b>Kernel:</b> higher-half kernel with a direct physical map, 4-level paging and a bitmap physical page allocator.
+    </li>
+    <li>
+        <b>Interrupts:</b> per-CPU GDT/TSS, IDT with generated stubs, the local APIC and I/O APIC (discovered through ACPI), the PS/2 keyboard and a serial console. A 8259 PIC and PIT fallback is used when the firmware describes no APIC.
+    </li>
+    <li>
+        <b>SMP:</b> the kernel reads the ACPI MADT to find the other processors and starts each of them with the INIT-SIPI-SIPI sequence through a real-mode trampoline. Every CPU gets its own GDT/TSS, local APIC, timer and scheduler, and shared kernel state is protected by spin locks.
+    </li>
+    <li>
+        <b>Processes:</b> fork/exec/wait/exit, a preemptive round-robin scheduler shared across processors, per-process address spaces and kernel stacks.
+    </li>
+    <li>
+        <b>System calls:</b> <code>int 0x80</code> interface covering console and file I/O, process control, memory, directories and system information.
+    </li>
+    <li>
+        <b>Filesystem:</b> a from-scratch FAT32 driver used as the root filesystem, with a full read/write path (create, grow, truncate, unlink, mkdir/rmdir) and a write-ahead log that replays uncommitted metadata transactions at boot. The kernel locates the filesystem by reading the disk's partition table itself, so no sector offset is hardcoded anywhere.
+    </li>
+    <li>
+        <b>Userland:</b> PSH, the PRONINX shell. It parses a command line into a small tree and runs commands in sequence (<code>;</code>) or in the background (<code>&amp;</code>), with <code>&lt;</code>/<code>&gt;</code>/<code>&gt;&gt;</code> redirection, a plain <code>$</code> prompt and <code>cd</code>, <code>clear</code>, <code>info</code>, <code>help</code>, <code>reboot</code> and <code>exit</code> (which halts the machine) built-ins. Alongside it are <code>ls</code>, <code>cat</code>, <code>echo</code>, <code>wc</code>, <code>cp</code>, <code>mkdir</code>, <code>rm</code>, <code>stat</code>, <code>top</code>, <code>fstest</code>, <code>ptest</code>, <code>ped</code> (a full-screen editor), <code>date</code> and <code>vatest</code>. <code>cat</code> and <code>wc</code> also filter standard input. The console has a real line discipline, so Backspace, Ctrl-U and other editing keys work, and Ctrl-P prints a process listing for debugging. (Pipes are parsed but not supported: the kernel has no pipe.)
+    </li>
+</ul>
+
+<hr>
+
+<h2 id="building">Building</h2>
+<p>
+    Requirements: <code>gcc</code>, <code>binutils</code>, <code>make</code>, <code>mtools</code>, <code>clang</code>/<code>lld</code> (for the UEFI application) and, to run, <code>qemu-system-x86_64</code> with the OVMF firmware.
+</p>
+
+<pre>
+make            # build the kernel and the bootable disk image
+make run        # boot the image under UEFI (OVMF)
+make run-bios   # boot the image through the legacy BIOS loader
+make run SMP=4  # boot with four virtual processors
+make debug      # boot under UEFI with a GDB stub (attach to :1234)
+make clean
+</pre>
+
+<p>
+    <code>make run</code> and <code>make run-bios</code> use KVM acceleration when <code>/dev/kvm</code> is available, which makes boot and interactive commands much faster; pass <code>make run KVM=</code> to fall back to software emulation.
+</p>
+<p>
+    The build produces a single bootable disk image at <code>obj/proninx-lite.img</code>: an MBR with one EFI System Partition that is also the root filesystem.
+</p>
+
+<hr>
+
+<h2 id="layout">Repository layout</h2>
+<pre>
+boot/       BIOS stages, linker scripts and the UEFI application
+boot/uefi/  UEFI loader, its EFI headers and the mode-transition stub
+kern/       kernel sources (C and assembly)
+inc/        headers shared by the kernel and userland
+lib/        freestanding support routines
+user/       userland library, shell and utilities
+</pre>
+
+<hr>
+<address>PRONIN'S SOFTS 2023-2026</address>
+
+</body>
+</html>
